@@ -1,0 +1,142 @@
+version: '3.9'
+
+services:
+  # ---------------------------------------------------------
+  # DataHub Core Services
+  # ---------------------------------------------------------
+  datahub-gms:
+    image: acryldata/datahub-gms:head
+    container_name: datahub-gms
+    hostname: datahub-gms
+    ports:
+      - "8080:8080"
+    environment:
+      - ELASTICSEARCH_HOST=elasticsearch
+      - ELASTICSEARCH_PORT=9200
+      - KAFKA_BOOTSTRAP_SERVER=kafka:29092
+      - KAFKA_SCHEMAREGISTRY_URL=http://schema-registry:8081
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USERNAME=neo4j
+      - NEO4J_PASSWORD=datahub
+      - ENTITY_REGISTRY_CONFIG_PATH=/datahub/datahub-gms/resources/entity-registry.yml
+    depends_on:
+      - elasticsearch
+      - kafka
+      - neo4j
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  datahub-frontend:
+    image: acryldata/datahub-frontend-react:head
+    container_name: datahub-frontend
+    hostname: datahub-frontend
+    ports:
+      - "9002:9002"
+    environment:
+      - DATAHUB_GMS_HOST=datahub-gms
+      - DATAHUB_GMS_PORT=8080
+      - KAFKA_BOOTSTRAP_SERVER=kafka:29092
+    depends_on:
+      - datahub-gms
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9002/admin/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ---------------------------------------------------------
+  # DataHub Storage Backends
+  # ---------------------------------------------------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.9
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.4.0
+    container_name: schema-registry
+    depends_on:
+      - kafka
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: 'kafka:29092'
+
+  neo4j:
+    image: neo4j:4.4.19
+    container_name: neo4j
+    environment:
+      - NEO4J_AUTH=neo4j/datahub
+      - NEO4J_dbms_memory_pagecache_size=512M
+      - NEO4J_dbms_memory_heap_initial__size=512M
+      - NEO4J_dbms_memory_heap_max__size=512M
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+
+  mysql:
+    image: mysql:8.0.33
+    container_name: mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=datahub
+      - MYSQL_DATABASE=datahub
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_bin
+
+  # ---------------------------------------------------------
+  # Data Warehouse Demo
+  # ---------------------------------------------------------
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=demo_dw
+    ports:
+      - "5432:5432"
+
+  # ---------------------------------------------------------
+  # DataSheriff Custom Services
+  # ---------------------------------------------------------
+  datasheriff-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: datasheriff-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATAHUB_GMS_URL=http://datahub-gms:8080
+      - DATABASE_URL=sqlite+aiosqlite:///./datasheriff.db
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+    depends_on:
+      - datahub-gms
+    volumes:
+      - ./datasheriff.db:/app/datasheriff.db
