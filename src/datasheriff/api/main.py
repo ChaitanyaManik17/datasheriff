@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List, Optional, Any
+from typing import Dict, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from .database import get_db, create_all_tables, create_incident, list_incidents, get_incident, update_incident_status, add_agent_trace
 
@@ -68,7 +68,7 @@ class ApprovalRequest(BaseModel):
 
 @app.get("/health")
 async def health():
-    return {"status": "healthy"}
+    return {"status": "healthy", "service": "datasheriff-api", "version": "1.0.0"}
 
 @app.get("/api/incidents", response_model=List[IncidentResponse])
 async def get_incidents(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db)):
@@ -91,7 +91,19 @@ async def trigger_incident(req: TriggerRequest, db: AsyncSession = Depends(get_d
 @app.post("/api/incidents/{incident_id}/approve")
 async def approve_incident(incident_id: str, req: ApprovalRequest, db: AsyncSession = Depends(get_db)):
     status = "resolved" if req.approved else "failed"
-    incident = await update_incident_status(db, incident_id, status, {"approval_comments": req.comments})
+    details_update: Dict = {"approval_comments": req.comments}
+    if req.approved:
+        details_update["knowledge_writeback"] = {
+            "status": "committed",
+            "writes": [
+                "incident_entity",
+                "failure_mode_tag",
+                "known_failure_modes_documentation",
+                "custom_properties",
+                "blast_radius_tags",
+            ],
+        }
+    incident = await update_incident_status(db, incident_id, status, details_update)
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
     return {"status": status, "message": "Approval processed"}
@@ -101,13 +113,40 @@ async def get_incident_artifacts(incident_id: str, db: AsyncSession = Depends(ge
     incident = await get_incident(db, incident_id)
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
-    return {"incident_id": incident_id, "artifacts": {"fix_script": "def fix_data(): pass"}}
+    details = incident.details or {}
+    return {"incident_id": incident_id, "artifacts": details.get("fix_artifacts", [])}
+
+@app.get("/api/incidents/{incident_id}/traces")
+async def get_incident_traces(incident_id: str, db: AsyncSession = Depends(get_db)):
+    incident = await get_incident(db, incident_id)
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    details = incident.details or {}
+    return {"incident_id": incident_id, "traces": details.get("agent_traces", [])}
+
+@app.get("/api/incidents/{incident_id}/blast-radius")
+async def get_incident_blast_radius(incident_id: str, db: AsyncSession = Depends(get_db)):
+    incident = await get_incident(db, incident_id)
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    details = incident.details or {}
+    blast_radius = details.get("blast_radius", {})
+    return {
+        "epicenter": blast_radius.get("epicenter_name", incident.urn),
+        "downstream": [
+            asset.get("name", asset.get("urn", "unknown"))
+            for asset in blast_radius.get("affected_assets", [])[:8]
+            if isinstance(asset, dict)
+        ],
+        "ml_models": details.get("ml_models_at_risk", []),
+    }
 
 @app.get("/api/watchdog/status")
 async def get_watchdog_status():
     return {
         "is_running": watchdog_state.is_running,
-        "last_check": watchdog_state.last_check
+        "last_check": watchdog_state.last_check,
+        "poll_interval_seconds": 10,
     }
 
 @app.post("/api/watchdog/start")

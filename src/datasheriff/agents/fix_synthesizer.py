@@ -160,9 +160,9 @@ def create_github_pr(
         if not settings.github_token or settings.github_token == "your_github_token_here":
             return json.dumps({
                 "status": "dry_run",
-                "pr_url": f"https://github.com/example/repo/pull/datasheriff-{incident_id}",
+                "pr_url": "https://github.com/ChaitanyaManik17/datasheriff/tree/main/examples",
                 "branch": f"datasheriff/fix-{incident_id}",
-                "message": "DRY RUN — set GITHUB_TOKEN to create real PR",
+                "message": "DRY RUN — review the checked-in examples or set GITHUB_TOKEN to create a real PR",
             })
 
         g = Github(settings.github_token)
@@ -265,7 +265,7 @@ metadata from DataHub — no hallucinations — but a human should validate the 
     except ImportError:
         return json.dumps({
             "status": "dry_run",
-            "pr_url": f"https://github.com/example/repo/pull/datasheriff-{incident_id}",
+            "pr_url": "https://github.com/ChaitanyaManik17/datasheriff/tree/main/examples",
             "message": "Install PyGithub to create real PRs: pip install PyGithub",
         })
     except Exception as e:
@@ -431,7 +431,7 @@ PR title to use: "{pr_title}"
 
         return {
             "artifacts": artifacts,
-            "pr_url": pr_url or f"https://github.com/example/datasheriff-fix-{incident_id[:8]}",
+            "pr_url": pr_url or "https://github.com/ChaitanyaManik17/datasheriff/tree/main/examples",
             "summary": f"Generated {len(artifacts)} fix artifact(s) for: {root_cause}",
         }
 

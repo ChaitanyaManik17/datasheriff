@@ -1,11 +1,11 @@
-import asyncio
 import datetime
 from typing import AsyncGenerator, List, Optional
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base, Mapped, mapped_column
 from sqlalchemy import select, String, DateTime, Text, JSON, Integer
+from datasheriff.config import settings
 
-DATABASE_URL = "sqlite+aiosqlite:///./datasheriff.db"
+DATABASE_URL = settings.database_url
 
 engine = create_async_engine(DATABASE_URL, echo=False)
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)

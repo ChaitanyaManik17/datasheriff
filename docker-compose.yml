@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   # ---------------------------------------------------------
   # DataHub Core Services
@@ -133,10 +131,27 @@ services:
       - "8000:8000"
     environment:
       - DATAHUB_GMS_URL=http://datahub-gms:8080
-      - DATABASE_URL=sqlite+aiosqlite:///./datasheriff.db
+      - DATABASE_URL=sqlite+aiosqlite:////app/data/datasheriff.db
       - API_HOST=0.0.0.0
       - API_PORT=8000
     depends_on:
       - datahub-gms
     volumes:
-      - ./datasheriff.db:/app/datasheriff.db
+      - datasheriff-data:/app/data
+
+  datasheriff-ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+      args:
+        DATASHERIFF_API_URL: http://datasheriff-api:8000
+    container_name: datasheriff-ui
+    ports:
+      - "3000:3000"
+    environment:
+      - DATASHERIFF_API_URL=http://datasheriff-api:8000
+    depends_on:
+      - datasheriff-api
+
+volumes:
+  datasheriff-data:

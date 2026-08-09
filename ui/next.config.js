@@ -1,13 +1,16 @@
 /** @type {import('next').NextConfig} */
+const apiUrl = process.env.DATASHERIFF_API_URL || 'http://localhost:8000'
+
 const nextConfig = {
   async rewrites() {
+    if (process.env.DATASHERIFF_DEMO_ONLY === 'true') return []
     return [
       {
         source: '/api/:path*',
-        destination: 'http://localhost:8000/api/:path*',
+        destination: `${apiUrl}/api/:path*`,
       },
     ]
   },
 }
 
-module.exports = nextConfig
+export default nextConfig
