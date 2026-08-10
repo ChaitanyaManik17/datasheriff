@@ -62,5 +62,9 @@ def demo():
     console.print(Panel("Running DataSheriff Demo", style="bold blue"))
     subprocess.run(["bash", "./demo/simulate_incident.sh"])
 
-if __name__ == "__main__":
+def main():
     app()
+
+if __name__ == "__main__":
+    main()
+
