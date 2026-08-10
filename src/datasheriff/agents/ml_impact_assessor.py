@@ -1,7 +1,8 @@
 import structlog
 from typing import Dict, Any, List
 from langchain_core.tools import tool
-from langchain_anthropic import ChatAnthropic
+from langchain_google_genai import ChatGoogleGenerativeAI
+from datasheriff.config import settings
 
 logger = structlog.get_logger()
 
@@ -22,8 +23,12 @@ def get_feature_freshness(feature_urn: str) -> Dict[str, Any]:
 
 class MLImpactAssessorAgent:
     """The ML Impact Assessor Agent - assesses ML model risk."""
-    def __init__(self, llm_model: str = "claude-3-5-sonnet-20240620"):
-        self.llm = ChatAnthropic(model=llm_model)
+    def __init__(self):
+        self.llm = ChatGoogleGenerativeAI(
+            model=settings.llm_model,
+            google_api_key=settings.google_api_key,
+            temperature=0,
+        )
         self.tools = [get_ml_lineage, get_model_details, get_feature_freshness]
 
     def assess_risk(self, urn: str, blast_radius: Dict[str, Any]) -> List[Dict[str, Any]]:

@@ -13,9 +13,10 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
-    # LLM Configuration
-    anthropic_api_key: Optional[str] = Field(None, description="Anthropic API Key")
-    openai_api_key: Optional[str] = Field(None, description="OpenAI API Key")
+    # LLM Configuration — Google Gemini (free tier available)
+    # Get your free key at https://aistudio.google.com/app/apikey
+    google_api_key: Optional[str] = Field(None, description="Google Gemini API Key")
+    llm_model: str = Field("gemini-1.5-flash", description="Gemini model to use (free: gemini-1.5-flash)")
 
     # DataHub Configuration
     datahub_gms_url: str = Field("http://localhost:8080", description="DataHub GMS URL")

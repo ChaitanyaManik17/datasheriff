@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 import structlog
-from langchain_anthropic import ChatAnthropic
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 
@@ -312,11 +312,11 @@ class FixSynthesizerAgent:
     actual table structures — never hallucinated.
     """
 
-    def __init__(self, llm_model: str = "claude-sonnet-4-5", dry_run: bool = True):
-        self.llm = ChatAnthropic(
-            model=llm_model,
-            api_key=settings.anthropic_api_key,
-            max_tokens=8192,
+    def __init__(self, llm_model: str = "gemini-1.5-flash", dry_run: bool = True):
+        self.llm = ChatGoogleGenerativeAI(
+            model=settings.llm_model,
+            google_api_key=settings.google_api_key,
+            temperature=0,
         )
         self.dry_run = dry_run
         self.tools = [
